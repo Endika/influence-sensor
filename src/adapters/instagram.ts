@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
 import type { Interaction, InteractionKind, NormalizedData } from '../schema';
+import { readJson } from './zip-read';
 
 // First path segments in an instagram.com URL that are NOT usernames.
 const NON_USERNAME_SEGMENTS = new Set([
@@ -53,13 +54,14 @@ interface ExportEntry {
 
 /** Resolve the target account of an interaction entry across old and new formats. */
 export function accountOf(entry: unknown): string | null {
-  if (!entry || typeof entry !== 'object') return null;
+  if (!entry) return null;
   const e = entry as ExportEntry;
   // Old format: the username sits directly in `title` (likes, liked comments).
   if (typeof e.title === 'string' && e.title) return e.title;
   // Comments: the media owner is the account you engaged with.
   const owner = e.string_map_data?.['Media Owner']?.value;
   if (owner) return owner;
+  // Stryker disable next-line ArrayDeclaration: a stray element resolves no username, same as none
   for (const lv of e.label_values ?? []) {
     // Some sections (close friends) carry the username under a labelled field.
     if (lv?.value && lv.label && USERNAME_LABELS.has(lv.label)) return lv.value;
@@ -111,16 +113,6 @@ export function extractAccountSet(json: unknown): Set<string> {
 /** Following list. Kept as a named export for clarity; same logic as a generic set. */
 export const extractFollows = extractAccountSet;
 
-/** Parse a section, recording its path in `unreadable` when it is corrupt. */
-async function readJson(zip: JSZip, path: string, unreadable: string[]): Promise<unknown | null> {
-  try {
-    return JSON.parse(await zip.files[path].async('string'));
-  } catch {
-    unreadable.push(path);
-    return null;
-  }
-}
-
 // Which export file (by path) maps to which interaction kind. Sections not listed
 // here (stories_viewed, quizzes, questions) carry no recoverable account and are skipped.
 const SECTION_KINDS: Array<{ match: (path: string) => boolean; kind: InteractionKind }> = [
@@ -148,7 +140,7 @@ async function readAccountSet(
   for (const path of Object.keys(zip.files)) {
     if (!pred(path)) continue;
     const json = await readJson(zip, path, unreadable);
-    if (json) for (const account of extractAccountSet(json)) set.add(account);
+    for (const account of extractAccountSet(json)) set.add(account);
   }
   return set;
 }
@@ -175,7 +167,6 @@ export const instagramAdapter = {
       const section = SECTION_KINDS.find((s) => s.match(path));
       if (!section) continue;
       const json = await readJson(zip, path, unreadable);
-      if (!json) continue;
       const res = entriesToInteractions(json, section.kind);
       interactions.push(...res.interactions);
       unattributed += res.unattributed;

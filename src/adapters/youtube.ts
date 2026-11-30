@@ -1,5 +1,7 @@
 import type JSZip from 'jszip';
 import type { Interaction, NormalizedData } from '../schema';
+import { parseCsvRow } from './csv';
+import { readJson, readText } from './zip-read';
 
 /**
  * YouTube (Google Takeout). Folder and file names are localized to the account's
@@ -28,66 +30,22 @@ function channelId(url: string | undefined): string | null {
  */
 function channelAttributedCount(json: unknown): number {
   if (!Array.isArray(json)) return 0;
-  let n = 0;
-  for (const e of json) {
-    if (e && typeof e === 'object' && channelId((e as WatchEntry).subtitles?.[0]?.url)) n++;
-  }
-  return n;
+  const isAttributed = (e: WatchEntry | null) => channelId(e?.subtitles?.[0]?.url) !== null;
+  return json.filter(isAttributed).length;
 }
 
-/** Read a file's text, recording its path in `unreadable` when it is corrupt. */
-async function readText(zip: JSZip, path: string, unreadable: string[]): Promise<string | null> {
-  try {
-    return await zip.files[path].async('string');
-  } catch {
-    unreadable.push(path);
-    return null;
-  }
-}
-
-async function readJson(zip: JSZip, path: string, unreadable: string[]): Promise<unknown> {
-  const text = await readText(zip, path, unreadable);
-  if (text === null) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    unreadable.push(path);
-    return null;
-  }
-}
-
-/** Minimal RFC-4180-ish CSV row parser: handles quoted fields and embedded commas. */
-function parseCsvRow(line: string): string[] {
-  const out: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quoted) {
-      if (c === '"') {
-        if (line[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') {
-      out.push(field);
-      field = '';
-    } else field += c;
-  }
-  out.push(field);
-  return out;
-}
-
-const isYouTubePath = (p: string) => /(^|\/)YouTube[^/]*\//i.test(p) || /\/Takeout\//i.test(p);
+const YOUTUBE_FOLDER = /(^|\/)YouTube[^/]*\//i;
+const isYouTubePath = (p: string) => YOUTUBE_FOLDER.test(p) || /\/Takeout\//i.test(p);
 
 /**
  * Find the watch-history JSON by content, not by its (localized) name: among all
  * YouTube JSON arrays, pick the one with the most channel-attributed entries.
  */
-async function findWatchHistory(zip: JSZip, unreadable: string[]): Promise<WatchEntry[] | null> {
-  let best: WatchEntry[] | null = null;
+async function findWatchHistory(
+  zip: JSZip,
+  unreadable: string[],
+): Promise<Array<WatchEntry | null> | null> {
+  let best: Array<WatchEntry | null> | null = null;
   let bestScore = 0;
   for (const path of Object.keys(zip.files)) {
     if (!path.toLowerCase().endsWith('.json') || !isYouTubePath(path)) continue;
@@ -95,7 +53,7 @@ async function findWatchHistory(zip: JSZip, unreadable: string[]): Promise<Watch
     const score = channelAttributedCount(json);
     if (score > bestScore) {
       bestScore = score;
-      best = json as WatchEntry[];
+      best = json as Array<WatchEntry | null>;
     }
   }
   return best;
@@ -110,16 +68,14 @@ async function findSubscriptions(
     if (!path.toLowerCase().endsWith('.csv') || !isYouTubePath(path)) continue;
     const text = await readText(zip, path, unreadable);
     if (text === null) continue;
-    const rows = text
+    const subscriptions = text
       .split(/\r?\n/)
-      .filter((l) => l.trim())
-      .map(parseCsvRow);
-    const dataRows = rows.slice(1); // drop the (localized) header
-    if (!dataRows.some((r) => channelId(r[1]))) continue;
-    // [channel id, channel title]
-    return dataRows
-      .filter((r) => channelId(r[1]))
-      .map((r) => [channelId(r[1])!, (r[2] ?? '').trim()]);
+      .map(parseCsvRow)
+      .flatMap((r): Array<[string, string]> => {
+        const id = channelId(r[1]);
+        return id ? [[id, (r[2] ?? '').trim()]] : [];
+      });
+    if (subscriptions.length > 0) return subscriptions;
   }
   return [];
 }
@@ -130,7 +86,7 @@ export const youtubeAdapter = {
 
   // A YouTube Takeout always has a "YouTube …" folder (localized suffix, stable prefix).
   detect(zip: JSZip): boolean {
-    return Object.keys(zip.files).some((p) => /(^|\/)YouTube[^/]*\//i.test(p));
+    return Object.keys(zip.files).some((p) => YOUTUBE_FOLDER.test(p));
   },
 
   async parse(zip: JSZip): Promise<NormalizedData> {
@@ -142,15 +98,16 @@ export const youtubeAdapter = {
     const idToName = new Map<string, string>();
 
     for (const entry of history) {
-      const sub = entry.subtitles?.[0];
-      const account = sub?.name;
-      if (!account) {
+      const { subtitles, time }: WatchEntry = entry ?? {};
+      const sub = subtitles?.[0];
+      if (!sub?.name) {
         unattributed++;
         continue;
       }
-      const id = channelId(sub?.url);
+      const account = sub.name;
+      const id = channelId(sub.url);
       if (id && !idToName.has(id)) idToName.set(id, account);
-      const ts = entry.time ? Math.floor(Date.parse(entry.time) / 1000) : 0;
+      const ts = time ? Math.floor(Date.parse(time) / 1000) : 0;
       interactions.push({ account, kind: 'watch', timestamp: Number.isNaN(ts) ? 0 : ts });
     }
 

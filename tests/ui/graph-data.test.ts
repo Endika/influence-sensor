@@ -13,7 +13,14 @@ const report = {
 describe('toGraphData', () => {
   it('puts the user at the center and one node per account', () => {
     const { nodes, links } = toGraphData(report, 20);
-    expect(nodes[0]).toMatchObject({ id: '__you__', center: true });
+    expect(nodes[0]).toEqual({
+      id: '__you__',
+      label: 'You',
+      center: true,
+      radius: 40,
+      category: 'you',
+    });
+    expect(nodes.slice(1).every((n) => !n.center)).toBe(true);
     expect(nodes).toHaveLength(4);
     expect(links).toEqual([
       { source: '__you__', target: 'big', weight: 0.75 },
@@ -28,9 +35,20 @@ describe('toGraphData', () => {
     expect(cat('big')).toBe('mutual');
     expect(cat('followedOnly')).toBe('followed');
     expect(cat('leak')).toBe('leak');
-    expect(nodes.find((n) => n.id === 'big')!.radius).toBeGreaterThan(
-      nodes.find((n) => n.id === 'leak')!.radius,
-    );
+  });
+
+  it('scales radii by the square root of the share relative to the largest', () => {
+    const radius = (id: string) => toGraphData(report, 20).nodes.find((n) => n.id === id)!.radius;
+    expect(radius('big')).toBe(40);
+    expect(radius('followedOnly')).toBeCloseTo(6 + 34 * Math.sqrt(2 / 3));
+    expect(radius('leak')).toBeCloseTo(6 + 34 * Math.sqrt(1 / 3));
+  });
+
+  it('gives the minimum radius when no account has any share', () => {
+    const idle = {
+      accounts: [{ account: 'a', interactions: 0, share: 0, followed: true, mutual: false }],
+    } as Report;
+    expect(toGraphData(idle, 20).nodes[1].radius).toBe(6);
   });
 
   it('limits to the top N accounts', () => {

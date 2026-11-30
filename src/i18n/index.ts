@@ -18,25 +18,25 @@ export const LOCALES: Array<{ code: string; label: string; dict: Dict }> = [
 
 const byCode = (code: string) => LOCALES.find((l) => l.code === code);
 
-let current = 'en';
+let active = LOCALES[0];
 
 /** Pick the best locale from the browser, falling back to English. */
 export function detectLocale(): string {
-  const lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  const lang = navigator.language.slice(0, 2).toLowerCase();
   return byCode(lang) ? lang : 'en';
 }
 
 export function setLocale(code: string): void {
-  if (byCode(code)) current = code;
+  active = byCode(code) ?? active;
 }
 
 export function getLocale(): string {
-  return current;
+  return active.code;
 }
 
 /** Translate a key for the current locale, substituting {placeholders}. */
 export function t(key: string, params?: Record<string, string | number>): string {
-  let s = byCode(current)?.dict[key] ?? en[key] ?? key;
+  let s = active.dict[key] ?? en[key] ?? key;
   if (params) {
     for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
   }
