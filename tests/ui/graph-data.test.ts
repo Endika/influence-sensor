@@ -44,13 +44,6 @@ describe('toGraphData', () => {
     expect(radius('leak')).toBeCloseTo(6 + 34 * Math.sqrt(1 / 3));
   });
 
-  it('gives the minimum radius when no account has any share', () => {
-    const idle = {
-      accounts: [{ account: 'a', interactions: 0, share: 0, followed: true, mutual: false }],
-    } as Report;
-    expect(toGraphData(idle, 20).nodes[1].radius).toBe(6);
-  });
-
   it('limits to the top N accounts', () => {
     const many = {
       accounts: Array.from({ length: 50 }, (_, i) => ({

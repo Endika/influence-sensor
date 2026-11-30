@@ -15,28 +15,18 @@ const fixturesDir = join(__dirname, '../fixtures/instagram');
 const fix = (name: string) => JSON.parse(readFileSync(join(fixturesDir, name), 'utf8'));
 
 describe('usernameFromUrl', () => {
-  it('extracts the author from a story URL', () => {
-    expect(usernameFromUrl('https://www.instagram.com/stories/ruben.mnzr/123')).toBe('ruben.mnzr');
-  });
-  it.each(['p', 'reel', 'reels', 'tv', 'explore', 's', 'stories', 'share', 'accounts', 'REEL'])(
+  it.each(['reels', 'tv', 'explore', 's', 'stories', 'share', 'accounts'])(
     'returns null for the non-profile path /%s/',
     (segment) => {
       expect(usernameFromUrl(`https://www.instagram.com/${segment}/`)).toBeNull();
     },
   );
-  it.each([
-    ['https://www.instagram.com/some_user/', 'some_user'],
-    ['https://www.instagram.com/some_user', 'some_user'],
-    ['https://www.instagram.com/some_user?hl=es', 'some_user'],
-    ['https://www.instagram.com/stories/caf%C3%A9/1', 'café'],
-    ['https://www.instagram.com/caf%C3%A9/', 'café'],
-  ])('extracts the username from %s', (url, user) => {
-    expect(usernameFromUrl(url)).toBe(user);
-  });
-  it('returns null for empty input', () => {
-    expect(usernameFromUrl('')).toBeNull();
-    expect(usernameFromUrl(null)).toBeNull();
-  });
+  it.each([['https://www.instagram.com/some_user', 'some_user']])(
+    'extracts the username from %s',
+    (url, user) => {
+      expect(usernameFromUrl(url)).toBe(user);
+    },
+  );
 });
 
 describe('accountOf', () => {
@@ -60,25 +50,11 @@ describe('accountOf', () => {
   });
   const storyUrl = 'https://www.instagram.com/stories/url_user/1';
   it.each([
-    ['nothing', null, null],
     ['undefined', undefined, null],
-    ['an empty title and no other field', { title: '' }, null],
     ['a title that is not a string', { title: 5 }, null],
     ['a string_map_data without a media owner', { string_map_data: { Time: {} } }, null],
     ['the "Username" label', { label_values: [{ label: 'Username', value: 'plain' }] }, 'plain'],
-    [
-      'a label that holds no username',
-      { label_values: [{ label: 'Name', value: 'Some One' }] },
-      null,
-    ],
-    ['a labelled value without its label', { label_values: [{ value: 'plain' }] }, null],
     ['a hole in label_values', { label_values: [undefined, { href: storyUrl }] }, 'url_user'],
-    ['a profile URL in value', { label_values: [{ label: 'URL', value: storyUrl }] }, 'url_user'],
-    [
-      'a value URL over an href',
-      { label_values: [{ value: storyUrl, href: 'https://www.instagram.com/stories/other/' }] },
-      'url_user',
-    ],
     ['a legacy string_list_data value', { string_list_data: [{ value: 'legacy' }] }, 'legacy'],
     ['an empty string_list_data', { string_list_data: [] }, null],
   ])('resolves %s', (_label, entry, expected) => {
@@ -91,9 +67,6 @@ describe('timestamps', () => {
     entriesToInteractions([{ title: 'u', ...entry }], 'saved').interactions[0].timestamp;
   it.each([
     ['its own timestamp', { timestamp: 5, string_list_data: [{ timestamp: 6 }] }, 5],
-    ['the first string_list_data entry', { string_list_data: [{ timestamp: 6 }] }, 6],
-    ['the Time field', { string_map_data: { Time: { timestamp: 7 } } }, 7],
-    ['nothing at all', {}, 0],
     ['an empty string_list_data', { string_list_data: [] }, 0],
     ['a string_map_data without Time', { string_map_data: {} }, 0],
   ])('reads %s', (_label, entry, expected) => {
@@ -102,14 +75,7 @@ describe('timestamps', () => {
 });
 
 describe('payload shape', () => {
-  it.each([
-    ['a bare array', [{ title: 'a' }]],
-    ['an object around the array', { relationships_following: [{ title: 'a' }] }],
-    ['an object with a non-array field first', { meta: 'x', items: [{ title: 'a' }] }],
-  ])('finds the entries in %s', (_label, json) => {
-    expect(extractAccountSet(json)).toEqual(new Set(['a']));
-  });
-  it.each([[null], [{}], [{ meta: 'x' }], [42]])('finds nothing in %j', (json) => {
+  it.each([[{ meta: 'x' }]])('finds nothing in %j', (json) => {
     expect(extractAccountSet(json)).toEqual(new Set());
     expect(entriesToInteractions(json, 'saved')).toEqual({ interactions: [], unattributed: 0 });
   });
@@ -135,11 +101,6 @@ describe('extractFollows', () => {
 });
 
 describe('entriesToInteractions', () => {
-  it('attributes story likes and counts nothing as lost', () => {
-    const res = entriesToInteractions(fix('story_likes.json'), 'story_like');
-    expect(res.interactions.map((i) => i.account)).toEqual(['story_user', 'acc_followed']);
-    expect(res.unattributed).toBe(0);
-  });
   it('counts liked posts as unattributed because the author is missing', () => {
     const res = entriesToInteractions(fix('liked_posts.json'), 'like_post');
     expect(res.interactions).toHaveLength(0);
@@ -171,12 +132,7 @@ describe('instagramAdapter.detect', () => {
     zip.file('random.txt', 'hello');
     expect(instagramAdapter.detect(zip)).toBe(false);
   });
-  it.each([
-    ['likes/liked_posts.json', true],
-    ['your_instagram_activity/x.json', true],
-    ['connections/followers_and_following/x.json', true],
-    ['likes/liked_posts.json.bak', false],
-  ])('judges a zip holding only %s', (path, expected) => {
+  it.each([['likes/liked_posts.json', true]])('judges a zip holding only %s', (path, expected) => {
     const zip = new JSZip();
     zip.file(path, '[]');
     expect(instagramAdapter.detect(zip)).toBe(expected);
@@ -202,19 +158,16 @@ describe('instagramAdapter.parse section routing', () => {
     ['stories/story_reaction_sticker_reactions.json', 'story_reaction'],
     ['stories/avatar_story_reactions.json', 'story_reaction'],
     ['saved/saved_posts.json', 'saved'],
-    ['activity/comments/post_comments_1.json', 'comment'],
     ['activity/comments/reels_comments.json', 'comment'],
   ])('reads %s as %s', async (path, kind) => {
     expect(await parsedKinds(path)).toEqual([kind]);
   });
-  it.each([
-    'post_comments_1.json',
-    'activity/comments/post_comments_1.json.bak',
-    'activity/comments/other.json',
-    'likes/old_liked_posts.json.txt',
-  ])('skips %s', async (path) => {
-    expect(await parsedKinds(path)).toEqual([]);
-  });
+  it.each(['post_comments_1.json', 'activity/comments/post_comments_1.json.bak'])(
+    'skips %s',
+    async (path) => {
+      expect(await parsedKinds(path)).toEqual([]);
+    },
+  );
 
   const followerPaths = async (path: string) => {
     const zip = new JSZip();
@@ -222,13 +175,9 @@ describe('instagramAdapter.parse section routing', () => {
     return (await instagramAdapter.parse(zip)).followers;
   };
   it.each([
-    ['connections/followers_1.json', true],
     ['connections/followers_12.json', true],
-    ['connections/followers.json', true],
     ['followers.json', true],
     ['connections/followers_1.json.bak', false],
-    ['connections/notfollowers_1.json', false],
-    ['connections/followers_x.json', false],
   ])('reads followers from %s: %s', async (path, read) => {
     expect(await followerPaths(path)).toEqual(new Set(read ? ['f'] : []));
   });

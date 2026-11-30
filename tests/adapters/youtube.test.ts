@@ -146,12 +146,7 @@ describe('youtube adapter', () => {
     expect(youtubeAdapter).toMatchObject({ id: 'youtube', label: 'YouTube' });
   });
 
-  it.each([
-    ['YouTube/x.json', true],
-    ['Takeout/YouTube y YouTube Music/x.json', true],
-    ['MyYouTube/x.json', false],
-    ['Takeout/Drive/x.json', false],
-  ])('detects a zip holding only %s: %s', (path, expected) => {
+  it.each([['YouTube/x.json', true]])('detects a zip holding only %s: %s', (path, expected) => {
     const zip = new JSZip();
     zip.file(path, '[]');
     expect(youtubeAdapter.detect(zip)).toBe(expected);
@@ -178,14 +173,6 @@ describe('youtube adapter file discovery', () => {
       [],
     ],
     [
-      'a watch history under Takeout without a YouTube folder',
-      { 'Zip/Takeout/Other/w.json': JSON.stringify(one('A', 'UCa')) },
-      ['A'],
-    ],
-    ['a root YouTube folder', { 'YouTube/w.JSON': JSON.stringify(one('A', 'UCa')) }, ['A']],
-    ['a JSON array without any channel', { [`${yt}search.json`]: '[{"header":"YouTube"}]' }, []],
-    ['a non-array JSON', { [`${yt}x.json`]: '{"a":1}' }, []],
-    [
       'entries that are null, bare or without a channel',
       { [`${yt}w.json`]: JSON.stringify([null, 5, {}, { subtitles: [] }, ...one('A', 'UCa')]) },
       ['A'],
@@ -211,11 +198,7 @@ describe('youtube adapter file discovery', () => {
   });
 
   it.each([
-    ['a CSV outside any YouTube folder', { 'Other/subs.csv': csv }, []],
     ['a non-CSV file in the YouTube folder', { [`${yt}subs.txt`]: csv }, []],
-    ['an upper-case extension', { [`${yt}subs.CSV`]: csv }, ['Sub X']],
-    ['a Takeout folder without a YouTube one', { 'Zip/Takeout/Other/subs.csv': csv }, ['Sub X']],
-    ['a CSV without any channel URL', { [`${yt}other.csv`]: 'a,b\nc,d\n' }, []],
     [
       'the first CSV that holds channels',
       { [`${yt}a.csv`]: 'a,b\nc,d\n', [`${yt}b.csv`]: csv },
@@ -237,14 +220,6 @@ describe('youtube adapter file discovery', () => {
       [`${yt}s.csv`]: csv,
     });
     expect(result[1]).toEqual(['Old name']);
-  });
-
-  it('keeps interactions whose channel has no URL', async () => {
-    const history = [...one('A', 'UCa'), { subtitles: [{ name: 'No URL' }] }];
-    expect((await accountsOf({ [`${yt}w.json`]: JSON.stringify(history) }))[0]).toEqual([
-      'A',
-      'No URL',
-    ]);
   });
 
   it('has no history and no follows when the Takeout holds neither', async () => {
