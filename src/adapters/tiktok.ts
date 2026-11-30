@@ -1,4 +1,5 @@
 import type JSZip from 'jszip';
+import { NO_SPAN, widen } from '../time-span';
 
 /**
  * TikTok's data export hides the creator behind every like / comment / watched
@@ -75,8 +76,7 @@ export async function parseTikTok(zip: JSZip): Promise<TikTokSummary> {
   const byYear = new Map<number, number>();
   const byWeekday = new Array(7).fill(0);
   const byHour = new Array(24).fill(0);
-  let first = 0;
-  let last = 0;
+  let span = NO_SPAN;
   let total = 0;
   const ingest = (entries: unknown[], field: string) => {
     for (const e of entries) {
@@ -87,8 +87,7 @@ export async function parseTikTok(zip: JSZip): Promise<TikTokSummary> {
       byYear.set(d.getUTCFullYear(), (byYear.get(d.getUTCFullYear()) ?? 0) + 1);
       byWeekday[d.getUTCDay()]++;
       byHour[d.getUTCHours()]++;
-      if (!first || ts < first) first = ts;
-      if (ts > last) last = ts;
+      span = widen(span, ts);
     }
   };
   ingest(likes, 'date');
@@ -114,8 +113,8 @@ export async function parseTikTok(zip: JSZip): Promise<TikTokSummary> {
         .sort((a, b) => a.year - b.year),
       byWeekday,
       byHour,
-      firstTs: first,
-      lastTs: last,
+      firstTs: span.first,
+      lastTs: span.last,
     },
   };
 }

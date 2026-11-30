@@ -16,4 +16,8 @@ describe('lorenzPoints', () => {
     const mid = pts[2];
     expect(mid.y).toBeLessThan(mid.x); // cumulative attention lags behind account count
   });
+
+  it('stays on the floor when nobody has any attention', () => {
+    expect(lorenzPoints([0, 0]).map((p) => p.y)).toEqual([0, 0, 0]);
+  });
 });

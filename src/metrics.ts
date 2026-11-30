@@ -24,7 +24,7 @@ export function gini(counts: number[]): number {
   const sorted = [...counts].sort((a, b) => a - b);
   const n = sorted.length;
   const total = sorted.reduce((a, b) => a + b, 0);
-  if (n === 0 || total === 0) return 0;
+  if (total === 0) return 0;
   let weighted = 0;
   for (let i = 0; i < n; i++) weighted += (i + 1) * sorted[i];
   return (2 * weighted) / (n * total) - (n + 1) / n;
@@ -79,6 +79,10 @@ export interface HealthResult {
 
 const WEIGHTS = { diversity: 0.5, concentration: 0.5 };
 
+export function healthBand(score: number): Band {
+  return score >= 66 ? 'Healthy' : score >= 33 ? 'Moderate' : 'Captured';
+}
+
 /** Transparent 0–100 verdict combining diversity (good) and concentration (bad). */
 export function healthScore(counts: number[]): HealthResult {
   const diversity = normalizedEntropy(counts);
@@ -86,6 +90,5 @@ export function healthScore(counts: number[]): HealthResult {
   const score = Math.round(
     100 * (WEIGHTS.diversity * diversity + WEIGHTS.concentration * (1 - concentration)),
   );
-  const band: Band = score >= 66 ? 'Healthy' : score >= 33 ? 'Moderate' : 'Captured';
-  return { score, band, diversity, concentration };
+  return { score, band: healthBand(score), diversity, concentration };
 }

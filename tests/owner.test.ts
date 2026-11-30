@@ -3,13 +3,12 @@ import { excludeSelf, ownerFromFilename } from '../src/owner';
 import type { NormalizedData } from '../src/schema';
 
 describe('ownerFromFilename', () => {
-  it('extracts the username from an Instagram export filename', () => {
-    expect(ownerFromFilename('instagram-endika_iglesias-2026-05-30-QSxZWh2s.zip')).toBe(
-      'endika_iglesias',
-    );
-  });
-  it('returns null for an unrelated filename', () => {
-    expect(ownerFromFilename('my-export.zip')).toBeNull();
+  it.each([
+    ['instagram-endika_iglesias-2026-05-30-QSxZWh2s.zip', 'endika_iglesias'],
+    ['my-export.zip', null],
+    ['backup-instagram-endika-2026-05-30-QSxZWh2s.zip', null],
+  ])('reads the owner from %s', (filename, owner) => {
+    expect(ownerFromFilename(filename)).toBe(owner);
   });
 });
 

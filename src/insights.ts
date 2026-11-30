@@ -1,5 +1,6 @@
 import { attentionByAccount, topNShare } from './metrics';
 import type { InteractionKind, NormalizedData } from './schema';
+import { NO_SPAN, widen } from './time-span';
 
 export type InfluenceLeaning = 'consumer' | 'balanced' | 'creator';
 export type InfectionBand = 'low' | 'medium' | 'high';
@@ -46,6 +47,21 @@ export interface Insights {
   };
 }
 
+const CAPTURE_STEP = 0.05;
+
+export function leaningOf(followerRatio: number): InfluenceLeaning {
+  return followerRatio >= 1.5 ? 'creator' : followerRatio <= 0.67 ? 'consumer' : 'balanced';
+}
+
+export function infectionBandOf(index: number): InfectionBand {
+  return index >= 66 ? 'high' : index >= 33 ? 'medium' : 'low';
+}
+
+/** Whether top-3 concentration grew or shrank by more than a small step between two years. */
+export function trendOf(first: number, last: number): Trend {
+  return last > first + CAPTURE_STEP ? 'rising' : last < first - CAPTURE_STEP ? 'falling' : 'flat';
+}
+
 const intersectSize = (a: Set<string>, b: Set<string>): number => {
   let n = 0;
   for (const x of a) if (b.has(x)) n++;
@@ -74,8 +90,6 @@ export function computeInsights(data: NormalizedData): Insights {
     .sort((a, b) => b.interactions - a.interactions);
 
   const followerRatio = following.size === 0 ? 0 : followers.size / following.size;
-  const leaning: InfluenceLeaning =
-    followerRatio >= 1.5 ? 'creator' : followerRatio <= 0.67 ? 'consumer' : 'balanced';
 
   let mutualAttention = 0;
   let followedAttention = 0;
@@ -90,11 +104,13 @@ export function computeInsights(data: NormalizedData): Insights {
   const yearCounts = new Map<number, number>();
   const yearAccounts = new Map<number, Map<string, number>>();
   const kindCounts = new Map<InteractionKind, number>();
-  const stamps: number[] = [];
+  let span = NO_SPAN;
+  let dated = 0;
   for (const i of data.interactions) {
     kindCounts.set(i.kind, (kindCounts.get(i.kind) ?? 0) + 1);
     if (!i.timestamp) continue;
-    stamps.push(i.timestamp);
+    dated++;
+    span = widen(span, i.timestamp);
     const d = new Date(i.timestamp * 1000);
     byHour[d.getUTCHours()]++;
     byWeekday[d.getUTCDay()]++;
@@ -123,8 +139,6 @@ export function computeInsights(data: NormalizedData): Insights {
   const infectionIndex = Math.round(
     100 * (0.45 * concentration + 0.35 * topThree + 0.2 * parasocialShare),
   );
-  const infectionBand: InfectionBand =
-    infectionIndex >= 66 ? 'high' : infectionIndex >= 33 ? 'medium' : 'low';
 
   const concentrationByYear = [...yearAccounts.entries()]
     .map(([year, m]) => {
@@ -133,16 +147,13 @@ export function computeInsights(data: NormalizedData): Insights {
     })
     .filter((x) => x.count >= 10)
     .sort((a, b) => a.year - b.year);
-  let trend: Trend = 'flat';
-  if (concentrationByYear.length >= 2) {
-    const first = concentrationByYear[0].top3Share;
-    const last = concentrationByYear[concentrationByYear.length - 1].top3Share;
-    trend = last > first + 0.05 ? 'rising' : last < first - 0.05 ? 'falling' : 'flat';
-  }
-  const busiestHour = byHour.indexOf(Math.max(...byHour));
-  const firstTs = stamps.length ? Math.min(...stamps) : 0;
-  const lastTs = stamps.length ? Math.max(...stamps) : 0;
-  const spanDays = stamps.length > 1 ? Math.round((lastTs - firstTs) / 86400) : 0;
+  const trend =
+    concentrationByYear.length >= 2
+      ? trendOf(
+          concentrationByYear[0].top3Share,
+          concentrationByYear[concentrationByYear.length - 1].top3Share,
+        )
+      : 'flat';
 
   return {
     hasFollowerData,
@@ -157,7 +168,7 @@ export function computeInsights(data: NormalizedData): Insights {
     deadFollowsCount,
     deadFollowsPct: following.size === 0 ? 0 : deadFollowsCount / following.size,
     parasocial,
-    influence: { followerRatio, leaning },
+    influence: { followerRatio, leaning: leaningOf(followerRatio) },
     bubble: {
       mutualAttentionShare: total === 0 ? 0 : mutualAttention / total,
       followedAttentionShare: total === 0 ? 0 : followedAttention / total,
@@ -171,7 +182,7 @@ export function computeInsights(data: NormalizedData): Insights {
     byWeekday,
     infection: {
       index: infectionIndex,
-      band: infectionBand,
+      band: infectionBandOf(infectionIndex),
       concentration,
       topThree,
       parasocialShare,
@@ -180,11 +191,11 @@ export function computeInsights(data: NormalizedData): Insights {
     trend,
     temporal: {
       byHour,
-      busiestHour: Math.max(busiestHour, 0),
-      spanDays,
-      dated: stamps.length,
-      firstTs,
-      lastTs,
+      busiestHour: byHour.indexOf(Math.max(...byHour)),
+      spanDays: Math.round((span.last - span.first) / 86400),
+      dated,
+      firstTs: span.first,
+      lastTs: span.last,
     },
   };
 }

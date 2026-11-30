@@ -1,11 +1,35 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { getLocale, LOCALES, setLocale, t } from '../src/i18n';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { detectLocale, getLocale, LOCALES, setLocale, t } from '../src/i18n';
 
-afterEach(() => setLocale('en'));
+afterEach(() => {
+  setLocale('en');
+  vi.unstubAllGlobals();
+});
 
 describe('i18n', () => {
+  it('starts in English', () => {
+    expect(getLocale()).toBe('en');
+  });
+
   it('ships the six expected locales', () => {
-    expect(LOCALES.map((l) => l.code)).toEqual(['en', 'es', 'ca', 'gl', 'eu', 'va']);
+    expect(LOCALES.map((l) => [l.code, l.label])).toEqual([
+      ['en', 'English'],
+      ['es', 'Español'],
+      ['ca', 'Català'],
+      ['gl', 'Galego'],
+      ['eu', 'Euskara'],
+      ['va', 'Valencià'],
+    ]);
+  });
+
+  it.each([
+    ['es-ES', 'es'],
+    ['EU', 'eu'],
+    ['fr-FR', 'en'],
+    ['', 'en'],
+  ])('detects %j as %s', (language, locale) => {
+    vi.stubGlobal('navigator', { language });
+    expect(detectLocale()).toBe(locale);
   });
 
   it('substitutes placeholders', () => {

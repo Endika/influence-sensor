@@ -30,6 +30,7 @@ export async function loadExport(
   if (!adapter) return { kind: 'unrecognized' };
   const data = excludeSelf(await adapter.parse(zip), ownerFromFilename(filename));
   if (data.interactions.length === 0) {
+    // Stryker disable next-line ArrayDeclaration: adapters always set `unreadable`, the fallback only satisfies the optional type
     return { kind: 'noInteractions', unreadable: data.unreadable ?? [] };
   }
   return { kind: 'report', report: analyze(data) };

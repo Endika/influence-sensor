@@ -16,6 +16,13 @@ describe('loadExport', () => {
     await expect(loadExport(await bytes(zip), 'tiktok.zip')).rejects.toThrow(SyntaxError);
   });
 
+  it('summarises a TikTok export', async () => {
+    const zip = new JSZip();
+    zip.file('user_data_tiktok.json', '{}');
+    const result = await loadExport(await bytes(zip), 'tiktok.zip');
+    expect(result.kind).toBe('tiktok');
+  });
+
   it('flags an unrecognized export', async () => {
     const zip = new JSZip();
     zip.file('random.txt', 'hello');

@@ -49,7 +49,7 @@ export function analyze(data: NormalizedData): Report {
     .map(([account, interactions]) => ({
       account,
       interactions,
-      share: total === 0 ? 0 : interactions / total,
+      share: interactions / total,
       followed: data.follows.has(account),
       mutual: data.follows.has(account) && (data.followers?.has(account) ?? false),
     }))
