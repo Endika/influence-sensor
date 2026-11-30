@@ -4,6 +4,13 @@
   "plugins": ["@stryker-mutator/vitest-runner", "./stryker/noise-ignorer.mjs"],
   "ignorers": ["noise"],
   "reporters": ["clear-text"],
-  "clearTextReporter": { "logTests": false },
-  "thresholds": { "high": 100, "low": 100, "break": 100 }
+  "clearTextReporter": {
+    "logTests": false
+  },
+  "thresholds": {
+    "high": 100,
+    "low": 100,
+    "break": 100
+  },
+  "tsconfigFile": ""
 }
