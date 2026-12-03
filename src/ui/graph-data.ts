@@ -1,6 +1,6 @@
 import type { Report } from '../report-model';
 
-export type NodeCategory = 'mutual' | 'followed' | 'leak';
+type NodeCategory = 'mutual' | 'followed' | 'leak';
 
 export interface GraphNode {
   id: string;

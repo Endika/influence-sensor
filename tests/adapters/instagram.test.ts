@@ -6,7 +6,6 @@ import {
   accountOf,
   entriesToInteractions,
   extractAccountSet,
-  extractFollows,
   instagramAdapter,
   usernameFromUrl,
 } from '../../src/adapters/instagram';
@@ -84,9 +83,9 @@ describe('payload shape', () => {
   });
 });
 
-describe('extractFollows', () => {
+describe('extractAccountSet on the following list', () => {
   it('reads the following list from the new-format title field', () => {
-    expect(extractFollows(fix('following.json'))).toEqual(
+    expect(extractAccountSet(fix('following.json'))).toEqual(
       new Set(['acc_followed', 'acc_unengaged']),
     );
   });
@@ -96,7 +95,7 @@ describe('extractFollows', () => {
         { title: '', string_list_data: [{ value: 'legacy_user', timestamp: 1 }] },
       ],
     };
-    expect(extractFollows(oldFormat)).toEqual(new Set(['legacy_user']));
+    expect(extractAccountSet(oldFormat)).toEqual(new Set(['legacy_user']));
   });
 });
 
