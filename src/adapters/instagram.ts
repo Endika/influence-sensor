@@ -110,9 +110,6 @@ export function extractAccountSet(json: unknown): Set<string> {
   return set;
 }
 
-/** Following list. Kept as a named export for clarity; same logic as a generic set. */
-export const extractFollows = extractAccountSet;
-
 // Which export file (by path) maps to which interaction kind. Sections not listed
 // here (stories_viewed, quizzes, questions) carry no recoverable account and are skipped.
 const SECTION_KINDS: Array<{ match: (path: string) => boolean; kind: InteractionKind }> = [

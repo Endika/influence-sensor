@@ -1,7 +1,6 @@
 import { computeInsights, type Insights } from './insights';
 import {
   attentionByAccount,
-  type Band,
   entropy,
   followVsEngage,
   gini,
@@ -12,9 +11,7 @@ import {
 } from './metrics';
 import type { NormalizedData } from './schema';
 
-export type { Band };
-
-export interface AccountStat {
+interface AccountStat {
   account: string;
   interactions: number;
   share: number;
