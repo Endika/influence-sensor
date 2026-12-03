@@ -14,6 +14,18 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   test: {
+    coverage: {
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/*.d.ts'],
+      reporter: ['text'],
+      thresholds: {
+        autoUpdate: (value: number) => Math.floor(value),
+        lines: 90,
+        branches: 82,
+        functions: 92,
+        statements: 90,
+      },
+    },
     globals: true,
     environment: 'node',
     passWithNoTests: true,
