@@ -19,3 +19,10 @@ jobs:
     with:
       node-version: "24"
       mutation-timeout: 30
+      mutation-include: |
+        ^src/.*\.ts$
+      mutation-exclude: |
+        ^src/main\.ts$
+        ^src/schema\.ts$
+        ^src/i18n/locales/
+        ^src/ui/(view|charts|graph|insight-charts|tiktok-view)\.ts$
