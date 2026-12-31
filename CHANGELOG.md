@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.3](https://github.com/Endika/influence-sensor/compare/v1.9.2...v1.9.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump dev dependencies to clear security advisories ([b648c6e](https://github.com/Endika/influence-sensor/commit/b648c6eb0aa57f0016c165654e6c88d597409f59))
+
 ## [1.9.2](https://github.com/Endika/influence-sensor/compare/v1.9.1...v1.9.2) (2026-09-27)
 
 
